@@ -355,6 +355,39 @@ canvas.hidden{display:none}
 .filter-value{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent);width:38px;text-align:right;flex-shrink:0}
 .filter-hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
 
+/* Filename modal */
+.modal-overlay{
+  position:fixed;inset:0;z-index:320;
+  display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(12px);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .25s ease,visibility .25s;
+}
+.modal-overlay.active{opacity:1;visibility:visible;pointer-events:auto}
+.modal-card{
+  width:100%;max-width:380px;padding:24px;border-radius:var(--r-lg);
+  background:rgba(15,22,38,.92);border:1px solid var(--border-card);
+  backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.15);
+  transform:scale(.96);transition:transform .3s var(--spring);
+}
+.modal-overlay.active .modal-card{transform:scale(1)}
+.modal-title{font-size:17px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:16px}
+.modal-input-wrap{
+  display:flex;align-items:center;gap:6px;
+  border:1px solid var(--border-card);border-radius:var(--r-sm);
+  background:rgba(255,255,255,.06);padding:0 4px 0 14px;margin-bottom:20px;
+  transition:border-color .2s var(--ease);
+}
+.modal-input-wrap:focus-within{border-color:var(--accent)}
+.modal-input{
+  flex:1;background:transparent;border:none;outline:none;
+  color:var(--ink);font-family:var(--sans);font-size:14px;padding:11px 0;min-width:0;
+}
+.modal-ext{font-family:var(--mono);font-size:13px;color:var(--muted);padding-right:10px;flex-shrink:0}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px}
+
 @media(prefers-reduced-motion:reduce){
   .rise{animation:none;opacity:1}
   body::before,body::after{animation:none}
@@ -491,6 +524,21 @@ canvas.hidden{display:none}
   <img id="lightboxImg" src="" alt="Pratinjau halaman">
 </div>
 
+<div id="filenameModal" class="modal-overlay">
+  <div class="modal-card">
+    <h2 class="modal-title">Beri nama dokumen</h2>
+    <p class="modal-sub">Nama file untuk PDF yang akan diunduh.</p>
+    <div class="modal-input-wrap">
+      <input type="text" id="filenameInput" class="modal-input" maxlength="120" autocomplete="off" spellcheck="false">
+      <span class="modal-ext">.pdf</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="filenameCancel">Batal</button>
+      <button class="btn btn-primary" id="filenameConfirm">Buat PDF</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -538,7 +586,11 @@ var els = {
   rangeShadow: document.getElementById('rangeShadow'),
   valBrightness: document.getElementById('valBrightness'),
   valContrast: document.getElementById('valContrast'),
-  valShadow: document.getElementById('valShadow')
+  valShadow: document.getElementById('valShadow'),
+  filenameModal: document.getElementById('filenameModal'),
+  filenameInput: document.getElementById('filenameInput'),
+  filenameCancel: document.getElementById('filenameCancel'),
+  filenameConfirm: document.getElementById('filenameConfirm')
 };
 
 if(!window.jspdf){
@@ -905,8 +957,58 @@ function getRotatedImage(dataUrl, rotation){
   });
 }
 
+function sanitizeFilename(name){
+  var cleaned = name.replace(/[\\/:*?"<>|]/g, '').trim();
+  return cleaned || ('scan-' + new Date().toISOString().slice(0,10));
+}
+
+function promptFilename(){
+  return new Promise(function(resolve){
+    var defaultName = 'scan-' + new Date().toISOString().slice(0,10);
+    els.filenameInput.value = defaultName;
+    els.filenameModal.classList.add('active');
+    setTimeout(function(){
+      els.filenameInput.focus();
+      els.filenameInput.select();
+    }, 50);
+
+    function cleanup(){
+      els.filenameModal.classList.remove('active');
+      els.filenameConfirm.removeEventListener('click', onConfirm);
+      els.filenameCancel.removeEventListener('click', onCancel);
+      els.filenameInput.removeEventListener('keydown', onKeydown);
+      els.filenameModal.removeEventListener('click', onOverlayClick);
+    }
+    function onConfirm(){
+      var val = sanitizeFilename(els.filenameInput.value);
+      cleanup();
+      resolve(val);
+    }
+    function onCancel(){
+      cleanup();
+      resolve(null);
+    }
+    function onKeydown(e){
+      if(e.key === 'Enter') onConfirm();
+      if(e.key === 'Escape') onCancel();
+    }
+    function onOverlayClick(e){
+      if(e.target === els.filenameModal) onCancel();
+    }
+
+    els.filenameConfirm.addEventListener('click', onConfirm);
+    els.filenameCancel.addEventListener('click', onCancel);
+    els.filenameInput.addEventListener('keydown', onKeydown);
+    els.filenameModal.addEventListener('click', onOverlayClick);
+  });
+}
+
 els.generateBtn.addEventListener('click', async function(){
   if(pages.length === 0 || !window.jspdf) return;
+
+  var filename = await promptFilename();
+  if(filename === null) return; // dibatalkan
+
   els.generateBtn.disabled = true;
   els.generateLabel.textContent = 'Membuat PDF...';
   try{
@@ -917,8 +1019,12 @@ els.generateBtn.addEventListener('click', async function(){
     for(var i = 0; i < pages.length; i++){
       var res = await getRotatedImage(pages[i].dataUrl, pages[i].rotation);
       var isLandscape = res.width > res.height;
-      var pageW = isLandscape ? 842 : 595;
-      var pageH = isLandscape ? 595 : 842;
+
+      // Halaman PDF dibuat pas dengan rasio gambar asli (bukan dipaksa rasio A4),
+      // jadi gambar mengisi penuh halaman tanpa sisa putih di pinggir.
+      var pointsPerPx = 72 / 150; // asumsi ~150dpi supaya ukuran halaman wajar
+      var pageW = res.width * pointsPerPx;
+      var pageH = res.height * pointsPerPx;
 
       if(first){
         doc.deletePage(1);
@@ -928,19 +1034,10 @@ els.generateBtn.addEventListener('click', async function(){
         doc.addPage([pageW, pageH], isLandscape ? 'landscape' : 'portrait');
       }
 
-      var margin = 20;
-      var maxW = pageW - margin*2;
-      var maxH = pageH - margin*2;
-      var ratio = Math.min(maxW/res.width, maxH/res.height);
-      var drawW = res.width * ratio;
-      var drawH = res.height * ratio;
-      var x = (pageW - drawW)/2;
-      var y = (pageH - drawH)/2;
-
-      doc.addImage(res.dataUrl, 'JPEG', x, y, drawW, drawH);
+      doc.addImage(res.dataUrl, 'JPEG', 0, 0, pageW, pageH);
     }
 
-    doc.save('scan-' + new Date().toISOString().slice(0,10) + '.pdf');
+    doc.save(filename + '.pdf');
     showToast('PDF berhasil dibuat');
   }catch(err){
     showToast('Gagal membuat PDF. Coba lagi.');
