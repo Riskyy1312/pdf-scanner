@@ -279,6 +279,50 @@ footer{margin-top:auto;padding:24px 0 8px;text-align:center;font-family:var(--mo
 
 canvas.hidden{display:none}
 
+/* Lightbox */
+.lightbox{
+  position:fixed;inset:0;z-index:300;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.85);backdrop-filter:blur(16px);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .25s ease,visibility .25s;
+  padding:24px;
+}
+.lightbox.active{opacity:1;visibility:visible;pointer-events:auto}
+.lightbox img{
+  max-width:100%;max-height:85vh;border-radius:12px;
+  box-shadow:0 24px 60px rgba(0,0,0,.6);
+  transition:transform .3s var(--ease);
+}
+.lightbox-close{
+  position:fixed;top:20px;right:20px;width:40px;height:40px;border-radius:50%;
+  background:var(--glass);border:1px solid var(--border);backdrop-filter:blur(20px);
+  color:var(--ink);display:grid;place-items:center;cursor:pointer;
+  transition:background .2s var(--ease),transform .25s var(--spring)
+}
+.lightbox-close:hover{background:var(--glass-hover);transform:scale(1.06)}
+.lightbox-close svg{width:18px;height:18px}
+.page-thumb{cursor:pointer}
+
+/* Filter panel */
+.filter-panel{
+  width:100%;margin-bottom:20px;padding:16px 18px;border-radius:var(--r-md);
+  background:var(--glass-card);border:1px solid var(--border-card);
+  backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:0 4px 24px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.25);
+}
+.filter-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.filter-panel-title{font-size:13px;font-weight:600;color:var(--ink)}
+.filter-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.filter-row:last-child{margin-bottom:0}
+.filter-label{font-family:var(--mono);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);width:78px;flex-shrink:0}
+.filter-row input[type="range"]{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:var(--r-pill);background:var(--border-card);outline:none}
+.filter-row input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform .2s var(--spring)}
+.filter-row input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+.filter-row input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--accent);border:none;cursor:pointer}
+.filter-value{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent);width:38px;text-align:right;flex-shrink:0}
+.filter-hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+
 @media(prefers-reduced-motion:reduce){
   .rise{animation:none;opacity:1}
   body::before,body::after{animation:none}
@@ -343,6 +387,28 @@ canvas.hidden{display:none}
         <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
       </div>
 
+      <div id="filterPanel" class="filter-panel" style="display:none">
+        <div class="filter-panel-head">
+          <span class="filter-panel-title">Pengaturan enhance dokumen</span>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">Kecerahan</span>
+          <input type="range" id="rangeBrightness" min="0" max="100" value="15">
+          <span class="filter-value" id="valBrightness">15%</span>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">Kontras</span>
+          <input type="range" id="rangeContrast" min="0" max="100" value="35">
+          <span class="filter-value" id="valContrast">35%</span>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">Hapus bayangan</span>
+          <input type="range" id="rangeShadow" min="0" max="100" value="100">
+          <span class="filter-value" id="valShadow">100%</span>
+        </div>
+        <p class="filter-hint">Geser untuk uji tampilan. Foto yang sudah ada di daftar otomatis diperbarui pakai preview terakhir sebelum kamu tekan "Buat PDF".</p>
+      </div>
+
       <div id="pagesSection" class="pages-section" style="display:none">
         <div class="pages-head">
           <span class="pages-count" id="pagesCount">0 halaman</span>
@@ -378,6 +444,13 @@ canvas.hidden{display:none}
 
 </div>
 
+<div id="lightbox" class="lightbox">
+  <button class="lightbox-close" id="lightboxClose" aria-label="Tutup">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
+  </button>
+  <img id="lightboxImg" src="" alt="Pratinjau halaman">
+</div>
+
 <div id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -409,7 +482,17 @@ var els = {
   generateLabel: document.getElementById('generateLabel'),
   canvas: document.getElementById('canvas'),
   toast: document.getElementById('toast'),
-  pageStatNum: document.getElementById('pageStatNum')
+  pageStatNum: document.getElementById('pageStatNum'),
+  lightbox: document.getElementById('lightbox'),
+  lightboxImg: document.getElementById('lightboxImg'),
+  lightboxClose: document.getElementById('lightboxClose'),
+  filterPanel: document.getElementById('filterPanel'),
+  rangeBrightness: document.getElementById('rangeBrightness'),
+  rangeContrast: document.getElementById('rangeContrast'),
+  rangeShadow: document.getElementById('rangeShadow'),
+  valBrightness: document.getElementById('valBrightness'),
+  valContrast: document.getElementById('valContrast'),
+  valShadow: document.getElementById('valShadow')
 };
 
 if(!window.jspdf){
@@ -436,11 +519,13 @@ function render(){
   if(pages.length === 0){
     els.pagesSection.style.display = 'none';
     els.emptyState.style.display = '';
+    els.filterPanel.style.display = 'none';
     updateGenerateState();
     return;
   }
   els.emptyState.style.display = 'none';
   els.pagesSection.style.display = '';
+  els.filterPanel.style.display = '';
   els.pagesCount.textContent = pages.length + ' halaman';
 
   els.pageList.innerHTML = '';
@@ -463,6 +548,11 @@ function render(){
 }
 
 els.pageList.addEventListener('click', function(e){
+  var thumbImg = e.target.closest('.page-thumb img');
+  if(thumbImg){
+    openLightbox(thumbImg.getAttribute('src'), thumbImg.style.transform);
+    return;
+  }
   var btn = e.target.closest('.card-act');
   if(!btn || btn.disabled) return;
   var id = btn.getAttribute('data-id');
@@ -550,11 +640,17 @@ els.cameraCard.addEventListener('click', startCamera);
 els.closeCamera.addEventListener('click', stopCamera);
 
 /* Document enhance: hapus bayangan (background subtraction pakai blur besar)
-   + auto-cerahkan & normalisasi kontras, mirip mode dokumen CamScanner */
-function enhanceDocument(sourceCanvas){
-  var w = sourceCanvas.width, h = sourceCanvas.height;
+   + auto-cerahkan & normalisasi kontras, mirip mode dokumen CamScanner.
+   Parameter dikontrol via slider (filterSettings). */
+var filterSettings = { brightness: 15, contrast: 35, shadow: 100 };
 
-  // Downscale untuk estimasi background (biar cepat), lalu upscale lagi
+function enhanceDocument(sourceCanvas, settings){
+  settings = settings || filterSettings;
+  var w = sourceCanvas.width, h = sourceCanvas.height;
+  var shadowAmt = settings.shadow / 100; // 0..1, seberapa kuat koreksi bayangan diterapkan
+  var contrast = 1 + (settings.contrast / 100) * 0.8; // 1.0 .. 1.8
+  var brightBoost = (settings.brightness / 100) * 40; // 0..40
+
   var smallW = 200;
   var smallH = Math.round(h * (smallW / w));
   var bgCanvas = document.createElement('canvas');
@@ -574,7 +670,6 @@ function enhanceDocument(sourceCanvas){
   var bgData = bgUpCtx.getImageData(0, 0, w, h);
   var sp = srcData.data, bp = bgData.data;
 
-  // Cari rata-rata brightness background untuk target normalisasi putih
   var bgSum = 0, n = 0;
   for(var i = 0; i < bp.length; i += 4 * 37){
     bgSum += (bp[i] + bp[i+1] + bp[i+2]) / 3;
@@ -582,21 +677,18 @@ function enhanceDocument(sourceCanvas){
   }
   var bgAvg = n ? (bgSum / n) : 255;
   var targetWhite = 245;
-
-  var contrast = 1.35; // penguatan kontras teks vs kertas
   var midpoint = 128;
 
   for(var p = 0; p < sp.length; p += 4){
     for(var c = 0; c < 3; c++){
       var idx = p + c;
       var bgVal = bp[idx] || 1;
-      // Normalisasi terhadap background lokal (hilangkan gradasi bayangan)
-      var normalized = (sp[idx] / bgVal) * targetWhite;
-      // Sedikit dorong kontras di sekitar midpoint supaya teks tetap tajam
-      normalized = (normalized - midpoint) * contrast + midpoint;
-      // Cerahkan sedikit lagi
-      normalized += (targetWhite - bgAvg) * 0.15;
-      sp[idx] = normalized < 0 ? 0 : (normalized > 255 ? 255 : normalized);
+      var shadowCorrected = (sp[idx] / bgVal) * targetWhite;
+      // Campur antara original dan hasil koreksi bayangan sesuai shadowAmt
+      var mixed = sp[idx] + (shadowCorrected - sp[idx]) * shadowAmt;
+      mixed = (mixed - midpoint) * contrast + midpoint;
+      mixed += (targetWhite - bgAvg) * (shadowAmt * 0.15) + brightBoost;
+      sp[idx] = mixed < 0 ? 0 : (mixed > 255 ? 255 : mixed);
     }
   }
 
@@ -604,17 +696,41 @@ function enhanceDocument(sourceCanvas){
   return sourceCanvas;
 }
 
+/* Ambil area tengah video sesuai rasio yang ditampilkan (3:4) supaya hasil
+   jepretan identik dengan yang terlihat di preview, bukan full sensor. */
+function captureVideoFrameCropped(video, canvas){
+  var vw = video.videoWidth, vh = video.videoHeight;
+  var targetRatio = 3 / 4; // width/height, sama seperti aspect-ratio:3/4 di CSS preview
+  var srcW = vw, srcH = vh;
+  var srcX = 0, srcY = 0;
+
+  var currentRatio = vw / vh;
+  if(currentRatio > targetRatio){
+    // video lebih lebar dari target -> crop kiri-kanan
+    srcW = vh * targetRatio;
+    srcX = (vw - srcW) / 2;
+  } else {
+    // video lebih tinggi dari target -> crop atas-bawah
+    srcH = vw / targetRatio;
+    srcY = (vh - srcH) / 2;
+  }
+
+  canvas.width = Math.round(srcW);
+  canvas.height = Math.round(srcH);
+  var ctx = canvas.getContext('2d');
+  ctx.drawImage(video, srcX, srcY, srcW, srcH, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 els.shutterBtn.addEventListener('click', function(){
   var video = els.video;
   if(!video.videoWidth) return;
   var canvas = els.canvas;
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  var ctx = canvas.getContext('2d');
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  captureVideoFrameCropped(video, canvas);
+  var rawDataUrl = canvas.toDataURL('image/jpeg', 0.95);
   enhanceDocument(canvas);
   var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-  pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: dataUrl, rotation: 0 });
+  pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: dataUrl, rawDataUrl: rawDataUrl, rotation: 0 });
   render();
   showToast('Foto ditambahkan');
 });
@@ -644,8 +760,9 @@ els.fileInput.addEventListener('change', function(e){
     if(!file.type.startsWith('image/')) return;
     var reader = new FileReader();
     reader.onload = function(ev){
-      enhanceDataUrl(ev.target.result).then(function(enhanced){
-        pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: enhanced, rotation: 0 });
+      var rawDataUrl = ev.target.result;
+      enhanceDataUrl(rawDataUrl).then(function(enhanced){
+        pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: enhanced, rawDataUrl: rawDataUrl, rotation: 0 });
         render();
       });
     };
@@ -752,6 +869,51 @@ if(window.matchMedia('(pointer:fine)').matches){
 })();
 
 window.addEventListener('beforeunload', stopCamera);
+
+/* Lightbox */
+function openLightbox(src, transform){
+  els.lightboxImg.src = src;
+  els.lightboxImg.style.transform = transform || '';
+  els.lightbox.classList.add('active');
+}
+function closeLightbox(){
+  els.lightbox.classList.remove('active');
+}
+els.lightboxClose.addEventListener('click', closeLightbox);
+els.lightbox.addEventListener('click', function(e){
+  if(e.target === els.lightbox) closeLightbox();
+});
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape') closeLightbox();
+});
+
+/* Slider filter: reprocess semua halaman dari rawDataUrl setiap kali digeser */
+var reprocessTimer = null;
+function reprocessAllPages(){
+  var promises = pages.map(function(p){
+    if(!p.rawDataUrl) return Promise.resolve();
+    return enhanceDataUrl(p.rawDataUrl).then(function(enhanced){
+      p.dataUrl = enhanced;
+    });
+  });
+  Promise.all(promises).then(render);
+}
+
+function onFilterChange(){
+  filterSettings.brightness = parseInt(els.rangeBrightness.value, 10);
+  filterSettings.contrast = parseInt(els.rangeContrast.value, 10);
+  filterSettings.shadow = parseInt(els.rangeShadow.value, 10);
+  els.valBrightness.textContent = filterSettings.brightness + '%';
+  els.valContrast.textContent = filterSettings.contrast + '%';
+  els.valShadow.textContent = filterSettings.shadow + '%';
+
+  clearTimeout(reprocessTimer);
+  reprocessTimer = setTimeout(reprocessAllPages, 150);
+}
+
+els.rangeBrightness.addEventListener('input', onFilterChange);
+els.rangeContrast.addEventListener('input', onFilterChange);
+els.rangeShadow.addEventListener('input', onFilterChange);
 
 render();
 })();
