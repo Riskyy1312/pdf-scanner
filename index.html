@@ -498,10 +498,44 @@ function stopCamera(){
   els.actionGrid.style.display = '';
 }
 
+async function pickMainCameraDeviceId(){
+  // Ultrawide/telephoto biasanya punya label mengandung kata ini
+  var EXCLUDE = /ultra ?wide|wide angle|tele(photo)?|0\.5x|zoom/i;
+  try{
+    var devices = await navigator.mediaDevices.enumerateDevices();
+    var cams = devices.filter(function(d){ return d.kind === 'videoinput'; });
+    var backCams = cams.filter(function(d){ return /back|rear|environment/i.test(d.label) && !EXCLUDE.test(d.label); });
+    if(backCams.length) return backCams[0].deviceId;
+    // fallback: kamera belakang apapun selain yang jelas ultrawide/tele
+    var anyBack = cams.filter(function(d){ return !EXCLUDE.test(d.label); });
+    if(anyBack.length) return anyBack[0].deviceId;
+    return null;
+  }catch(e){
+    return null;
+  }
+}
+
 async function startCamera(){
   els.cameraError.style.display = 'none';
   try{
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    // Minta izin dulu supaya label device (nama lensa) terisi, baru pilih device spesifik
+    var tempStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    var deviceId = await pickMainCameraDeviceId();
+
+    if(deviceId){
+      tempStream.getTracks().forEach(function(t){ t.stop(); });
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          deviceId: { exact: deviceId },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
+      });
+    } else {
+      stream = tempStream;
+    }
+
     els.video.srcObject = stream;
     els.video.play().catch(function(){});
     els.cameraWrap.style.display = '';
@@ -515,6 +549,61 @@ async function startCamera(){
 els.cameraCard.addEventListener('click', startCamera);
 els.closeCamera.addEventListener('click', stopCamera);
 
+/* Document enhance: hapus bayangan (background subtraction pakai blur besar)
+   + auto-cerahkan & normalisasi kontras, mirip mode dokumen CamScanner */
+function enhanceDocument(sourceCanvas){
+  var w = sourceCanvas.width, h = sourceCanvas.height;
+
+  // Downscale untuk estimasi background (biar cepat), lalu upscale lagi
+  var smallW = 200;
+  var smallH = Math.round(h * (smallW / w));
+  var bgCanvas = document.createElement('canvas');
+  bgCanvas.width = smallW; bgCanvas.height = smallH;
+  var bgCtx = bgCanvas.getContext('2d');
+  bgCtx.filter = 'blur(12px)';
+  bgCtx.drawImage(sourceCanvas, 0, 0, smallW, smallH);
+
+  var bgUpCanvas = document.createElement('canvas');
+  bgUpCanvas.width = w; bgUpCanvas.height = h;
+  var bgUpCtx = bgUpCanvas.getContext('2d');
+  bgUpCtx.imageSmoothingEnabled = true;
+  bgUpCtx.drawImage(bgCanvas, 0, 0, w, h);
+
+  var srcCtx = sourceCanvas.getContext('2d');
+  var srcData = srcCtx.getImageData(0, 0, w, h);
+  var bgData = bgUpCtx.getImageData(0, 0, w, h);
+  var sp = srcData.data, bp = bgData.data;
+
+  // Cari rata-rata brightness background untuk target normalisasi putih
+  var bgSum = 0, n = 0;
+  for(var i = 0; i < bp.length; i += 4 * 37){
+    bgSum += (bp[i] + bp[i+1] + bp[i+2]) / 3;
+    n++;
+  }
+  var bgAvg = n ? (bgSum / n) : 255;
+  var targetWhite = 245;
+
+  var contrast = 1.35; // penguatan kontras teks vs kertas
+  var midpoint = 128;
+
+  for(var p = 0; p < sp.length; p += 4){
+    for(var c = 0; c < 3; c++){
+      var idx = p + c;
+      var bgVal = bp[idx] || 1;
+      // Normalisasi terhadap background lokal (hilangkan gradasi bayangan)
+      var normalized = (sp[idx] / bgVal) * targetWhite;
+      // Sedikit dorong kontras di sekitar midpoint supaya teks tetap tajam
+      normalized = (normalized - midpoint) * contrast + midpoint;
+      // Cerahkan sedikit lagi
+      normalized += (targetWhite - bgAvg) * 0.15;
+      sp[idx] = normalized < 0 ? 0 : (normalized > 255 ? 255 : normalized);
+    }
+  }
+
+  srcCtx.putImageData(srcData, 0, 0);
+  return sourceCanvas;
+}
+
 els.shutterBtn.addEventListener('click', function(){
   var video = els.video;
   if(!video.videoWidth) return;
@@ -523,6 +612,7 @@ els.shutterBtn.addEventListener('click', function(){
   canvas.height = video.videoHeight;
   var ctx = canvas.getContext('2d');
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  enhanceDocument(canvas);
   var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
   pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: dataUrl, rotation: 0 });
   render();
@@ -533,16 +623,31 @@ els.shutterBtn.addEventListener('click', function(){
 els.uploadCard.addEventListener('click', function(){ els.fileInput.click(); });
 els.addMore.addEventListener('click', function(){ els.fileInput.click(); });
 
+function enhanceDataUrl(dataUrl){
+  return new Promise(function(resolve){
+    var img = new Image();
+    img.onload = function(){
+      var c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      enhanceDocument(c);
+      resolve(c.toDataURL('image/jpeg', 0.92));
+    };
+    img.src = dataUrl;
+  });
+}
+
 els.fileInput.addEventListener('change', function(e){
   var files = Array.prototype.slice.call(e.target.files || []);
   if(files.length === 0) return;
-  var remaining = files.length;
   files.forEach(function(file){
-    if(!file.type.startsWith('image/')){ remaining--; return; }
+    if(!file.type.startsWith('image/')) return;
     var reader = new FileReader();
     reader.onload = function(ev){
-      pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: ev.target.result, rotation: 0 });
-      render();
+      enhanceDataUrl(ev.target.result).then(function(enhanced){
+        pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: enhanced, rotation: 0 });
+        render();
+      });
     };
     reader.readAsDataURL(file);
   });
