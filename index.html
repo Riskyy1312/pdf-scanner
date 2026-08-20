@@ -306,13 +306,21 @@ canvas.hidden{display:none}
 
 /* Filter panel */
 .filter-panel{
-  width:100%;margin-bottom:20px;padding:16px 18px;border-radius:var(--r-md);
+  width:100%;margin-bottom:20px;border-radius:var(--r-md);
   background:var(--glass-card);border:1px solid var(--border-card);
   backdrop-filter:blur(30px) saturate(180%);
   box-shadow:0 4px 24px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.25);
+  overflow:hidden;
 }
-.filter-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.filter-panel-title{font-size:13px;font-weight:600;color:var(--ink)}
+.filter-toggle{
+  width:100%;display:flex;align-items:center;gap:8px;
+  padding:12px 16px;background:transparent;border:none;cursor:pointer;
+  font-family:var(--sans);font-size:12px;font-weight:600;color:var(--muted);
+  transition:color .2s var(--ease),background .2s var(--ease);
+}
+.filter-toggle:hover{color:var(--accent);background:rgba(125,211,252,.05)}
+.filter-toggle svg{width:15px;height:15px;flex-shrink:0}
+.filter-body{padding:0 18px 16px}
 .filter-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .filter-row:last-child{margin-bottom:0}
 .filter-label{font-family:var(--mono);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);width:78px;flex-shrink:0}
@@ -388,25 +396,28 @@ canvas.hidden{display:none}
       </div>
 
       <div id="filterPanel" class="filter-panel" style="display:none">
-        <div class="filter-panel-head">
-          <span class="filter-panel-title">Pengaturan enhance dokumen</span>
+        <button class="filter-toggle" id="filterToggle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Atur manual
+        </button>
+        <div id="filterBody" class="filter-body" style="display:none">
+          <div class="filter-row">
+            <span class="filter-label">Kecerahan</span>
+            <input type="range" id="rangeBrightness" min="0" max="100" value="10">
+            <span class="filter-value" id="valBrightness">10%</span>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">Kontras</span>
+            <input type="range" id="rangeContrast" min="0" max="100" value="0">
+            <span class="filter-value" id="valContrast">0%</span>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">Hapus bayangan</span>
+            <input type="range" id="rangeShadow" min="0" max="100" value="75">
+            <span class="filter-value" id="valShadow">75%</span>
+          </div>
+          <p class="filter-hint">Geser untuk uji tampilan. Foto yang sudah ada di daftar otomatis diperbarui.</p>
         </div>
-        <div class="filter-row">
-          <span class="filter-label">Kecerahan</span>
-          <input type="range" id="rangeBrightness" min="0" max="100" value="15">
-          <span class="filter-value" id="valBrightness">15%</span>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">Kontras</span>
-          <input type="range" id="rangeContrast" min="0" max="100" value="35">
-          <span class="filter-value" id="valContrast">35%</span>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">Hapus bayangan</span>
-          <input type="range" id="rangeShadow" min="0" max="100" value="100">
-          <span class="filter-value" id="valShadow">100%</span>
-        </div>
-        <p class="filter-hint">Geser untuk uji tampilan. Foto yang sudah ada di daftar otomatis diperbarui pakai preview terakhir sebelum kamu tekan "Buat PDF".</p>
       </div>
 
       <div id="pagesSection" class="pages-section" style="display:none">
@@ -487,6 +498,8 @@ var els = {
   lightboxImg: document.getElementById('lightboxImg'),
   lightboxClose: document.getElementById('lightboxClose'),
   filterPanel: document.getElementById('filterPanel'),
+  filterToggle: document.getElementById('filterToggle'),
+  filterBody: document.getElementById('filterBody'),
   rangeBrightness: document.getElementById('rangeBrightness'),
   rangeContrast: document.getElementById('rangeContrast'),
   rangeShadow: document.getElementById('rangeShadow'),
@@ -589,17 +602,44 @@ function stopCamera(){
 }
 
 async function pickMainCameraDeviceId(){
-  // Ultrawide/telephoto biasanya punya label mengandung kata ini
-  var EXCLUDE = /ultra ?wide|wide angle|tele(photo)?|0\.5x|zoom/i;
+  // Ultrawide/telephoto kadang punya label jelas; kalau tidak, dibedakan lewat capabilities
+  var EXCLUDE = /ultra ?wide|wide angle|tele(photo)?|0\.5x|2x|3x|zoom/i;
   try{
     var devices = await navigator.mediaDevices.enumerateDevices();
     var cams = devices.filter(function(d){ return d.kind === 'videoinput'; });
-    var backCams = cams.filter(function(d){ return /back|rear|environment/i.test(d.label) && !EXCLUDE.test(d.label); });
-    if(backCams.length) return backCams[0].deviceId;
-    // fallback: kamera belakang apapun selain yang jelas ultrawide/tele
-    var anyBack = cams.filter(function(d){ return !EXCLUDE.test(d.label); });
-    if(anyBack.length) return anyBack[0].deviceId;
-    return null;
+    var backCams = cams.filter(function(d){ return /back|rear|environment/i.test(d.label); });
+    if(backCams.length === 0) backCams = cams; // fallback kalau label tidak ada info arah
+
+    // Buang yang labelnya jelas menyebut ultrawide/tele
+    var candidates = backCams.filter(function(d){ return !EXCLUDE.test(d.label); });
+    if(candidates.length === 0) candidates = backCams;
+    if(candidates.length === 1) return candidates[0].deviceId;
+
+    // Beberapa kandidat tersisa & label tidak membantu -> cek capabilities tiap device.
+    // Kamera ultrawide biasanya punya minZoom < 1 atau focal length lebih pendek.
+    // Kamera utama pada kebanyakan HP juga device pertama di enumerateDevices untuk sisi belakang.
+    var scored = [];
+    for(var i = 0; i < candidates.length; i++){
+      var d = candidates[i];
+      var score = 0;
+      try{
+        var s = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId } }, audio: false });
+        var track = s.getVideoTracks()[0];
+        var caps = track.getCapabilities ? track.getCapabilities() : {};
+        s.getTracks().forEach(function(t){ t.stop(); });
+        if(caps.zoom && caps.zoom.min !== undefined){
+          // minZoom mendekati/di atas 1 = kemungkinan lensa utama; jauh di bawah 1 = ultrawide
+          score -= caps.zoom.min < 1 ? 10 : 0;
+        }
+        if(caps.focalLength) score += 1;
+      }catch(e){}
+      // Index lebih kecil (device pertama) diberi skor tambahan sebagai tie-breaker,
+      // karena OS umumnya mendaftarkan kamera utama lebih dulu
+      score += (candidates.length - i) * 0.1;
+      scored.push({ deviceId: d.deviceId, score: score });
+    }
+    scored.sort(function(a, b){ return b.score - a.score; });
+    return scored[0].deviceId;
   }catch(e){
     return null;
   }
@@ -642,7 +682,7 @@ els.closeCamera.addEventListener('click', stopCamera);
 /* Document enhance: hapus bayangan (background subtraction pakai blur besar)
    + auto-cerahkan & normalisasi kontras, mirip mode dokumen CamScanner.
    Parameter dikontrol via slider (filterSettings). */
-var filterSettings = { brightness: 15, contrast: 35, shadow: 100 };
+var filterSettings = { brightness: 10, contrast: 0, shadow: 75 };
 
 function enhanceDocument(sourceCanvas, settings){
   settings = settings || filterSettings;
@@ -914,6 +954,11 @@ function onFilterChange(){
 els.rangeBrightness.addEventListener('input', onFilterChange);
 els.rangeContrast.addEventListener('input', onFilterChange);
 els.rangeShadow.addEventListener('input', onFilterChange);
+
+els.filterToggle.addEventListener('click', function(){
+  var isHidden = els.filterBody.style.display === 'none';
+  els.filterBody.style.display = isHidden ? '' : 'none';
+});
 
 render();
 })();
