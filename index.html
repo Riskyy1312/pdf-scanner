@@ -209,6 +209,30 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;padding:16px 0
 }
 .camera-close:hover{background:rgba(0,0,0,.7)}
 .camera-close svg{width:16px;height:16px}
+.camera-switch{
+  position:absolute;top:12px;left:12px;height:32px;padding:0 12px 0 10px;border-radius:var(--r-pill);
+  background:rgba(0,0,0,.5);backdrop-filter:blur(12px);color:#fff;border:none;cursor:pointer;
+  display:flex;align-items:center;gap:6px;font-family:var(--sans);font-size:12px;font-weight:600;
+  transition:background .2s var(--ease)
+}
+.camera-switch:hover{background:rgba(0,0,0,.7)}
+.camera-switch svg{width:14px;height:14px;flex-shrink:0}
+.camera-select-menu{
+  position:absolute;top:50px;left:12px;right:12px;z-index:10;
+  max-height:220px;overflow-y:auto;border-radius:var(--r-sm);
+  background:rgba(10,14,26,.92);backdrop-filter:blur(20px) saturate(160%);
+  border:1px solid var(--border-card);box-shadow:0 12px 32px rgba(0,0,0,.5);
+  padding:6px;
+}
+.camera-select-item{
+  width:100%;text-align:left;padding:9px 12px;border-radius:8px;background:transparent;border:none;
+  color:var(--ink);font-family:var(--sans);font-size:13px;cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  transition:background .15s var(--ease)
+}
+.camera-select-item:hover{background:rgba(125,211,252,.12)}
+.camera-select-item.active{color:var(--accent)}
+.camera-select-item .tick{width:14px;height:14px;flex-shrink:0}
 
 .alert{
   width:100%;margin-bottom:20px;padding:12px 16px;border-radius:var(--r-sm);
@@ -372,6 +396,11 @@ canvas.hidden{display:none}
         <button class="camera-close" id="closeCamera" aria-label="Tutup kamera">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
         </button>
+        <button class="camera-switch" id="switchCamera" aria-label="Ganti kamera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span id="switchCameraLabel">Ganti kamera</span>
+        </button>
+        <div id="cameraSelectMenu" class="camera-select-menu" style="display:none"></div>
         <div class="camera-controls">
           <button class="shutter-btn" id="shutterBtn" aria-label="Ambil foto"></button>
         </div>
@@ -471,6 +500,8 @@ canvas.hidden{display:none}
 
 var pages = []; // {id, dataUrl, rotation}
 var stream = null;
+var availableCams = []; // {deviceId, label}
+var activeDeviceId = null;
 var jspdfReady = !!window.jspdf;
 
 var els = {
@@ -480,6 +511,8 @@ var els = {
   cameraCard: document.getElementById('cameraCard'),
   uploadCard: document.getElementById('uploadCard'),
   closeCamera: document.getElementById('closeCamera'),
+  switchCamera: document.getElementById('switchCamera'),
+  cameraSelectMenu: document.getElementById('cameraSelectMenu'),
   shutterBtn: document.getElementById('shutterBtn'),
   fileInput: document.getElementById('fileInput'),
   actionGrid: document.getElementById('actionGrid'),
@@ -597,77 +630,82 @@ function stopCamera(){
     stream.getTracks().forEach(function(t){ t.stop(); });
     stream = null;
   }
+  activeDeviceId = null;
   els.cameraWrap.style.display = 'none';
   els.actionGrid.style.display = '';
 }
 
-async function pickMainCameraDeviceId(){
-  // Ultrawide/telephoto kadang punya label jelas; kalau tidak, dibedakan lewat capabilities
+async function pickMainCameraDeviceId(candidates){
   var EXCLUDE = /ultra ?wide|wide angle|tele(photo)?|0\.5x|2x|3x|zoom/i;
-  try{
-    var devices = await navigator.mediaDevices.enumerateDevices();
-    var cams = devices.filter(function(d){ return d.kind === 'videoinput'; });
-    var backCams = cams.filter(function(d){ return /back|rear|environment/i.test(d.label); });
-    if(backCams.length === 0) backCams = cams; // fallback kalau label tidak ada info arah
+  var filtered = candidates.filter(function(d){ return !EXCLUDE.test(d.label); });
+  if(filtered.length === 0) filtered = candidates;
+  if(filtered.length === 1) return filtered[0].deviceId;
 
-    // Buang yang labelnya jelas menyebut ultrawide/tele
-    var candidates = backCams.filter(function(d){ return !EXCLUDE.test(d.label); });
-    if(candidates.length === 0) candidates = backCams;
-    if(candidates.length === 1) return candidates[0].deviceId;
-
-    // Beberapa kandidat tersisa & label tidak membantu -> cek capabilities tiap device.
-    // Kamera ultrawide biasanya punya minZoom < 1 atau focal length lebih pendek.
-    // Kamera utama pada kebanyakan HP juga device pertama di enumerateDevices untuk sisi belakang.
-    var scored = [];
-    for(var i = 0; i < candidates.length; i++){
-      var d = candidates[i];
-      var score = 0;
-      try{
-        var s = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId } }, audio: false });
-        var track = s.getVideoTracks()[0];
-        var caps = track.getCapabilities ? track.getCapabilities() : {};
-        s.getTracks().forEach(function(t){ t.stop(); });
-        if(caps.zoom && caps.zoom.min !== undefined){
-          // minZoom mendekati/di atas 1 = kemungkinan lensa utama; jauh di bawah 1 = ultrawide
-          score -= caps.zoom.min < 1 ? 10 : 0;
-        }
-        if(caps.focalLength) score += 1;
-      }catch(e){}
-      // Index lebih kecil (device pertama) diberi skor tambahan sebagai tie-breaker,
-      // karena OS umumnya mendaftarkan kamera utama lebih dulu
-      score += (candidates.length - i) * 0.1;
-      scored.push({ deviceId: d.deviceId, score: score });
-    }
-    scored.sort(function(a, b){ return b.score - a.score; });
-    return scored[0].deviceId;
-  }catch(e){
-    return null;
+  var scored = [];
+  for(var i = 0; i < filtered.length; i++){
+    var d = filtered[i];
+    var score = 0;
+    try{
+      var s = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId } }, audio: false });
+      var track = s.getVideoTracks()[0];
+      var caps = track.getCapabilities ? track.getCapabilities() : {};
+      s.getTracks().forEach(function(t){ t.stop(); });
+      if(caps.zoom && caps.zoom.min !== undefined){
+        score -= caps.zoom.min < 1 ? 10 : 0;
+      }
+      if(caps.focalLength) score += 1;
+    }catch(e){}
+    score += (filtered.length - i) * 0.1;
+    scored.push({ deviceId: d.deviceId, score: score });
   }
+  scored.sort(function(a, b){ return b.score - a.score; });
+  return scored[0].deviceId;
+}
+
+async function refreshCameraList(){
+  var devices = await navigator.mediaDevices.enumerateDevices();
+  var cams = devices.filter(function(d){ return d.kind === 'videoinput'; });
+  var backCams = cams.filter(function(d){ return /back|rear|environment/i.test(d.label); });
+  availableCams = backCams.length ? backCams : cams;
+  return availableCams;
+}
+
+async function startStreamWithDevice(deviceId){
+  if(stream){
+    stream.getTracks().forEach(function(t){ t.stop(); });
+    stream = null;
+  }
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: {
+      deviceId: { exact: deviceId },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 }
+    },
+    audio: false
+  });
+  activeDeviceId = deviceId;
+  els.video.srcObject = stream;
+  els.video.play().catch(function(){});
 }
 
 async function startCamera(){
   els.cameraError.style.display = 'none';
   try{
-    // Minta izin dulu supaya label device (nama lensa) terisi, baru pilih device spesifik
+    // Minta izin dulu supaya label device (nama lensa) terisi
     var tempStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-    var deviceId = await pickMainCameraDeviceId();
+    tempStream.getTracks().forEach(function(t){ t.stop(); });
+
+    var cams = await refreshCameraList();
+    var deviceId = cams.length ? await pickMainCameraDeviceId(cams) : null;
 
     if(deviceId){
-      tempStream.getTracks().forEach(function(t){ t.stop(); });
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          deviceId: { exact: deviceId },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 }
-        },
-        audio: false
-      });
+      await startStreamWithDevice(deviceId);
     } else {
-      stream = tempStream;
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      els.video.srcObject = stream;
+      els.video.play().catch(function(){});
     }
 
-    els.video.srcObject = stream;
-    els.video.play().catch(function(){});
     els.cameraWrap.style.display = '';
     els.actionGrid.style.display = 'none';
   }catch(err){
@@ -676,8 +714,44 @@ async function startCamera(){
   }
 }
 
+function renderCameraMenu(){
+  if(availableCams.length <= 1){
+    els.switchCamera.style.display = 'none';
+    return;
+  }
+  els.switchCamera.style.display = '';
+  els.cameraSelectMenu.innerHTML = '';
+  availableCams.forEach(function(cam, i){
+    var label = cam.label || ('Kamera ' + (i + 1));
+    var btn = document.createElement('button');
+    btn.className = 'camera-select-item' + (cam.deviceId === activeDeviceId ? ' active' : '');
+    btn.innerHTML = '<span>' + label + '</span>' +
+      (cam.deviceId === activeDeviceId ? '<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : '');
+    btn.addEventListener('click', async function(){
+      els.cameraSelectMenu.style.display = 'none';
+      try{
+        await startStreamWithDevice(cam.deviceId);
+        renderCameraMenu();
+        showToast('Kamera diganti: ' + label);
+      }catch(e){
+        showToast('Gagal ganti kamera');
+      }
+    });
+    els.cameraSelectMenu.appendChild(btn);
+  });
+}
+
+els.switchCamera.addEventListener('click', function(){
+  var isHidden = els.cameraSelectMenu.style.display === 'none';
+  if(isHidden) renderCameraMenu();
+  els.cameraSelectMenu.style.display = isHidden ? '' : 'none';
+});
+
 els.cameraCard.addEventListener('click', startCamera);
-els.closeCamera.addEventListener('click', stopCamera);
+els.closeCamera.addEventListener('click', function(){
+  els.cameraSelectMenu.style.display = 'none';
+  stopCamera();
+});
 
 /* Document enhance: hapus bayangan (background subtraction pakai blur besar)
    + auto-cerahkan & normalisasi kontras, mirip mode dokumen CamScanner.
