@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0a0e1a">
+<title>Scanner PDF — TamaApp</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%231e293b'/%3E%3Cstop offset='1' stop-color='%230f2744'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='6' fill='url(%23g)' stroke='%237dd3fc' stroke-width='1.5'/%3E%3Cg transform='translate(7,6)' fill='none' stroke='%237dd3fc' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 0h11l5 5v15a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2z'/%3E%3Cpath d='M13 0v5h5'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0e1a;
+  --ink:#eaf4ff;
+  --body:rgba(234,244,255,.75);
+  --muted:#8fa3c0;
+  --muted-soft:rgba(176,196,222,.5);
+  --muted-clear:rgba(176,196,222,.7);
+  --accent:#7dd3fc;
+  --accent-dark:#38bdf8;
+  --glass:rgba(255,255,255,.12);
+  --glass-hover:rgba(255,255,255,.18);
+  --glass-card:rgba(255,255,255,.12);
+  --glass-card-hover:rgba(255,255,255,.18);
+  --card:rgba(255,255,255,.12);
+  --border:rgba(255,255,255,.2);
+  --border-card:rgba(255,255,255,.2);
+  --success:#3fd68f;
+  --error:#ff5c7c;
+  --gold:#dfa14f;
+  --sans:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",SF Mono,Fira Code,JetBrains Mono,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --ease-out-swift:cubic-bezier(.16,1,.3,1);
+  --spring:cubic-bezier(.25,1,.5,1);
+  --spring-bounce:cubic-bezier(.34,1.56,.64,1);
+  --base:200ms;
+  --duration-fast:220ms;
+  --duration-normal:380ms;
+  --r-sm:10px;
+  --r-md:16px;
+  --r-lg:20px;
+  --r-pill:9999px;
+  --dg-accent:#38bdf8;
+  --dg-accent-soft:rgba(56,189,248,.2);
+  --dg-danger:#ff5c7c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+::selection{background:var(--accent);color:#0a0e1a}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:var(--r-pill)}
+::-webkit-scrollbar-track{background:transparent}
+
+body{
+  font-family:var(--sans);
+  color:var(--ink);
+  background:linear-gradient(135deg,#0a0e1a 0%,#0d1b2e 50%,#0a0e1a 100%);
+  -webkit-font-smoothing:antialiased;
+  padding:12px;
+  min-height:100vh;
+}
+body::before{
+  content:"";position:fixed;z-index:-1;
+  width:70vmax;height:70vmax;left:50%;top:-30%;
+  background:radial-gradient(closest-side,rgba(56,189,248,.14),rgba(56,189,248,0) 68%);
+  filter:blur(70px);pointer-events:none;
+  animation:driftA 28s ease-in-out infinite alternate;
+}
+body::after{
+  content:"";position:fixed;z-index:-1;
+  width:50vmax;height:50vmax;right:-20%;bottom:-25%;
+  background:radial-gradient(closest-side,rgba(125,211,252,.1),rgba(125,211,252,0) 70%);
+  filter:blur(80px);pointer-events:none;
+  animation:driftB 36s ease-in-out infinite alternate;
+}
+@keyframes driftA{
+  0%{transform:translate(-78%,-6%) scale(1)}
+  50%{transform:translate(-28%,14%) scale(1.18)}
+  100%{transform:translate(-64%,2%) scale(.92)}
+}
+@keyframes driftB{
+  0%{transform:translate(0,0) scale(1)}
+  100%{transform:translate(-26%,-22%) scale(1.22)}
+}
+@media(max-width:768px){
+  body{padding:0}
+  body::before,body::after{animation:none}
+  body::before{filter:blur(36px);width:110vmax;height:110vmax;top:-40%}
+  body::after{filter:blur(36px);width:90vmax;height:90vmax}
+}
+
+.app{min-height:calc(100vh - 24px);min-height:calc(100dvh - 24px);display:flex;flex-direction:column}
+.container{max-width:640px;margin:0 auto;padding:0 24px;width:100%}
+@media(max-width:768px){.container{padding:0 16px}}
+main{flex:1;display:flex;flex-direction:column;align-items:center;padding:16px 0 48px;width:100%}
+
+/* Topbar */
+.topbar{
+  position:sticky;top:0;z-index:40;height:64px;
+  display:flex;align-items:center;
+  background:rgba(10,14,26,.7);
+  backdrop-filter:blur(24px) saturate(160%);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+  border-bottom:1px solid var(--border-card);
+}
+@media(max-width:768px){
+  .topbar{height:calc(60px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+}
+.topbar-inner{max-width:640px;margin:0 auto;width:100%;padding:0 24px;display:flex;align-items:center;justify-content:space-between}
+@media(max-width:768px){.topbar-inner{padding:0 16px}}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.btn-back{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:36px;height:36px;border-radius:10px;flex-shrink:0;
+  border:1px solid var(--border);background:var(--glass);color:var(--ink);
+  backdrop-filter:blur(12px);cursor:pointer;
+  transition:background var(--base) var(--ease),border-color var(--base) var(--ease),transform .25s var(--spring);
+}
+.btn-back:hover{background:var(--glass-hover);border-color:rgba(255,255,255,.35);transform:translateX(-2px)}
+.btn-back:active{transform:translateX(-1px) scale(.96)}
+.btn-back svg{width:18px;height:18px;transition:transform .25s var(--spring)}
+.brand:hover .btn-back svg{transform:translateX(-2px)}
+.brand-name{font-size:18px;font-weight:600;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:768px){.brand-name{font-size:16px}}
+
+/* Section head */
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;width:100%;margin:28px 0 20px;flex-wrap:wrap}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.24em;color:var(--accent-dark);display:block;margin-bottom:6px}
+.h-display{font-size:24px;font-weight:700;letter-spacing:-.03em}
+@media(max-width:768px){.h-display{font-size:20px}}
+.stat-item{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--border);border-radius:var(--r-pill);background:var(--glass);backdrop-filter:blur(20px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}
+.stat-num{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--accent)}
+.stat-label{font-size:12px;color:var(--muted)}
+
+.rise{opacity:0;animation:rise .8s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* Toast */
+#toast{
+  position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);
+  z-index:200;padding:10px 18px;
+  background:rgba(255,255,255,.2);backdrop-filter:blur(24px) saturate(180%);
+  color:var(--ink);border:1px solid rgba(255,255,255,.3);border-radius:var(--r-sm);
+  font-size:13px;font-weight:600;opacity:0;pointer-events:none;
+  transition:opacity .25s,transform .25s;
+  box-shadow:0 8px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.2);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  height:38px;padding:0 18px;border-radius:10px;
+  border:1px solid var(--border);
+  font-family:var(--sans);font-size:13px;font-weight:600;line-height:1;cursor:pointer;
+  transition:background var(--base) var(--ease),border-color var(--base) var(--ease),transform .25s var(--spring),box-shadow var(--base) var(--ease);
+}
+.btn svg{width:14px;height:14px;stroke-width:2}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent-dark));border-color:transparent;color:#0a0e1a;box-shadow:0 4px 16px rgba(56,189,248,.2)}
+.btn-primary:hover{box-shadow:0 6px 22px rgba(56,189,248,.35);background:linear-gradient(135deg,var(--accent-dark),var(--accent))}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+.btn-secondary{background:var(--glass-card);border-color:var(--border-card);color:var(--ink);backdrop-filter:blur(30px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.btn-secondary:hover{background:var(--glass-card-hover);border-color:rgba(255,255,255,.3)}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--muted)}
+.btn-ghost:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+.btn-danger{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.4);color:var(--error)}
+.btn-danger:hover{background:rgba(239,68,68,.15)}
+.btn-lg{height:44px;border-radius:12px;font-size:14px}
+.btn-block{width:100%}
+.btn-ico{width:36px;height:36px;padding:0;flex-shrink:0}
+
+/* Action grid (camera / upload) */
+.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;margin-bottom:20px}
+.action-card{
+  position:relative;overflow:hidden;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  padding:24px 16px;border-radius:var(--r-md);
+  background:var(--glass-card);border:1px solid var(--border-card);
+  backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:0 4px 24px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.25);
+  transition:background var(--base) var(--ease),border-color var(--base) var(--ease),transform .45s var(--spring),box-shadow .45s var(--spring);
+}
+.action-card::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:radial-gradient(240px circle at var(--x,50%) var(--y,50%),rgba(125,211,252,.25),transparent 65%);
+  opacity:0;transition:opacity .3s ease;pointer-events:none;
+}
+.action-card:hover::before{opacity:1}
+.action-card:hover{transform:translateY(-2px) scale(1.02);border-color:rgba(125,211,252,.35);box-shadow:0 8px 32px rgba(56,189,248,.25),inset 0 1px 0 rgba(255,255,255,.3)}
+.action-icon{width:40px;height:40px;border-radius:var(--r-sm);background:rgba(125,211,252,.1);color:var(--accent);display:grid;place-items:center}
+.action-icon svg{width:20px;height:20px;stroke-width:1.5}
+.action-label{font-size:14px;font-weight:600;color:var(--ink)}
+
+/* Camera view */
+.camera-wrap{width:100%;margin-bottom:20px;border-radius:var(--r-md);overflow:hidden;position:relative;background:#000;border:1px solid var(--border-card);box-shadow:0 4px 24px rgba(0,0,0,.35)}
+.camera-wrap video{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
+.camera-controls{position:absolute;bottom:16px;left:0;right:0;display:flex;justify-content:center}
+.shutter-btn{
+  width:64px;height:64px;border-radius:50%;background:#fff;border:4px solid rgba(255,255,255,.35);
+  cursor:pointer;transition:transform .25s var(--spring-bounce);
+}
+.shutter-btn:active{transform:scale(.9)}
+.camera-close{
+  position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(12px);color:#fff;border:none;cursor:pointer;
+  display:grid;place-items:center;transition:background .2s var(--ease)
+}
+.camera-close:hover{background:rgba(0,0,0,.7)}
+.camera-close svg{width:16px;height:16px}
+
+.alert{
+  width:100%;margin-bottom:20px;padding:12px 16px;border-radius:var(--r-sm);
+  background:rgba(255,92,124,.08);border:1px solid rgba(255,92,124,.3);
+  color:var(--error);font-size:13px;line-height:1.5;
+}
+
+/* Pages list */
+.pages-section{width:100%;margin-bottom:24px}
+.pages-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.pages-count{font-size:13px;font-weight:600;color:var(--muted)}
+.pages-clear{display:inline-flex;align-items:center;gap:5px;font-family:var(--sans);font-size:12px;color:var(--muted);background:none;border:none;cursor:pointer;transition:color .2s var(--ease)}
+.pages-clear:hover{color:var(--error)}
+.pages-clear svg{width:13px;height:13px}
+
+.page-list{display:flex;flex-direction:column;gap:8px}
+.page-item{
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;gap:12px;padding:10px;
+  border-radius:var(--r-md);background:var(--glass-card);border:1px solid var(--border-card);
+  backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:0 4px 24px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.25);
+  transition:border-color var(--base) var(--ease),transform .3s var(--spring);
+}
+.page-item::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:radial-gradient(240px circle at var(--x,50%) var(--y,50%),rgba(125,211,252,.2),transparent 65%);
+  opacity:0;transition:opacity .3s ease;pointer-events:none;
+}
+.page-item:hover::before{opacity:1}
+.page-item:hover{border-color:rgba(125,211,252,.3)}
+.page-thumb{width:44px;height:54px;flex-shrink:0;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}
+.page-thumb img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .3s var(--ease)}
+.page-num{flex:1;font-size:13px;color:var(--muted);z-index:1}
+.page-actions{display:flex;align-items:center;gap:2px;z-index:1}
+.card-act{
+  width:28px;height:28px;border-radius:8px;background:transparent;border:none;color:var(--muted);
+  display:grid;place-items:center;cursor:pointer;transition:background .15s var(--ease),color .15s var(--ease)
+}
+.card-act:hover{background:rgba(125,211,252,.1);color:var(--accent)}
+.card-act:disabled{opacity:.2;cursor:not-allowed;background:none;color:var(--muted)}
+.card-act.danger:hover{background:rgba(255,92,124,.1);color:var(--error)}
+.card-act svg{width:15px;height:15px;stroke-width:1.8}
+
+.add-dashed{
+  margin-top:10px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px;border-radius:var(--r-sm);border:1px dashed var(--border);background:rgba(255,255,255,.04);
+  color:var(--muted);font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;
+  backdrop-filter:blur(12px);transition:border-color .2s var(--ease),color .2s var(--ease),background .2s var(--ease)
+}
+.add-dashed:hover{border-color:rgba(125,211,252,.4);color:var(--accent);background:rgba(125,211,252,.05)}
+.add-dashed svg{width:15px;height:15px}
+
+/* Empty state */
+.empty-state{
+  width:100%;text-align:center;padding:60px 20px;margin-bottom:24px;
+  border:1px dashed var(--border);border-radius:var(--r-lg);
+  background:rgba(255,255,255,.04);backdrop-filter:blur(12px);
+  color:var(--muted);font-size:14px;line-height:1.6;
+}
+.empty-state .nav-icon-lg{width:48px;height:48px;margin:0 auto 16px;border-radius:var(--r-sm);background:rgba(125,211,252,.1);color:var(--accent);display:grid;place-items:center}
+.empty-state .nav-icon-lg svg{width:24px;height:24px;stroke-width:1.5}
+.empty-state b{color:var(--ink)}
+
+.generate-btn{width:100%;margin-top:4px}
+
+footer{margin-top:auto;padding:24px 0 8px;text-align:center;font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+canvas.hidden{display:none}
+
+@media(prefers-reduced-motion:reduce){
+  .rise{animation:none;opacity:1}
+  body::before,body::after{animation:none}
+  *{transition-duration:.01ms !important;animation-duration:.01ms !important}
+}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand btn-back-wrap">
+        <button class="btn-back" aria-label="Kembali">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="brand-name">Scanner PDF</span>
+      </a>
+      <div class="stat-item" id="pageStat">
+        <span class="stat-num" id="pageStatNum">0</span>
+        <span class="stat-label">halaman</span>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <div class="container">
+
+      <div class="section-head rise" style="animation-delay:.05s">
+        <div class="section-left">
+          <span class="eyebrow">Dokumen digital</span>
+          <h1 class="h-display">Pindai jadi PDF</h1>
+        </div>
+      </div>
+
+      <div id="cameraWrap" class="camera-wrap rise" style="display:none;animation-delay:.1s">
+        <video id="video" playsinline muted></video>
+        <button class="camera-close" id="closeCamera" aria-label="Tutup kamera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
+        </button>
+        <div class="camera-controls">
+          <button class="shutter-btn" id="shutterBtn" aria-label="Ambil foto"></button>
+        </div>
+      </div>
+
+      <div id="cameraError" class="alert" style="display:none"></div>
+
+      <div id="actionGrid" class="action-grid rise" style="animation-delay:.12s">
+        <div class="action-card" id="cameraCard">
+          <div class="action-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+          <span class="action-label">Kamera</span>
+        </div>
+        <div class="action-card" id="uploadCard">
+          <div class="action-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+          </div>
+          <span class="action-label">Unggah</span>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+      </div>
+
+      <div id="pagesSection" class="pages-section" style="display:none">
+        <div class="pages-head">
+          <span class="pages-count" id="pagesCount">0 halaman</span>
+          <button class="pages-clear" id="clearAll">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            Hapus semua
+          </button>
+        </div>
+        <div class="page-list" id="pageList"></div>
+        <button class="add-dashed" id="addMore">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          Tambah halaman lagi
+        </button>
+      </div>
+
+      <div id="emptyState" class="empty-state">
+        <div class="nav-icon-lg">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        </div>
+        Belum ada halaman.<br>Mulai dengan <b>kamera</b> atau <b>unggah gambar</b>.
+      </div>
+
+      <button class="btn btn-primary btn-lg btn-block generate-btn" id="generateBtn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        <span id="generateLabel">Buat PDF</span>
+      </button>
+
+      <canvas id="canvas" class="hidden"></canvas>
+    </div>
+
+    <footer>TamaApp — Scanner PDF</footer>
+  </main>
+
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+var pages = []; // {id, dataUrl, rotation}
+var stream = null;
+var jspdfReady = !!window.jspdf;
+
+var els = {
+  cameraWrap: document.getElementById('cameraWrap'),
+  video: document.getElementById('video'),
+  cameraError: document.getElementById('cameraError'),
+  cameraCard: document.getElementById('cameraCard'),
+  uploadCard: document.getElementById('uploadCard'),
+  closeCamera: document.getElementById('closeCamera'),
+  shutterBtn: document.getElementById('shutterBtn'),
+  fileInput: document.getElementById('fileInput'),
+  actionGrid: document.getElementById('actionGrid'),
+  pagesSection: document.getElementById('pagesSection'),
+  pagesCount: document.getElementById('pagesCount'),
+  pageList: document.getElementById('pageList'),
+  clearAll: document.getElementById('clearAll'),
+  addMore: document.getElementById('addMore'),
+  emptyState: document.getElementById('emptyState'),
+  generateBtn: document.getElementById('generateBtn'),
+  generateLabel: document.getElementById('generateLabel'),
+  canvas: document.getElementById('canvas'),
+  toast: document.getElementById('toast'),
+  pageStatNum: document.getElementById('pageStatNum')
+};
+
+if(!window.jspdf){
+  var s = document.createElement('script');
+  s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+  s.onload = function(){ jspdfReady = true; updateGenerateState(); };
+  document.body.appendChild(s);
+}
+
+function showToast(msg){
+  els.toast.textContent = msg;
+  els.toast.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(function(){ els.toast.classList.remove('show'); }, 2200);
+}
+
+function updateGenerateState(){
+  els.generateBtn.disabled = pages.length === 0 || !jspdfReady;
+  els.generateLabel.textContent = 'Buat PDF' + (pages.length ? ' (' + pages.length + ' halaman)' : '');
+}
+
+function render(){
+  els.pageStatNum.textContent = pages.length;
+  if(pages.length === 0){
+    els.pagesSection.style.display = 'none';
+    els.emptyState.style.display = '';
+    updateGenerateState();
+    return;
+  }
+  els.emptyState.style.display = 'none';
+  els.pagesSection.style.display = '';
+  els.pagesCount.textContent = pages.length + ' halaman';
+
+  els.pageList.innerHTML = '';
+  pages.forEach(function(p, i){
+    var item = document.createElement('div');
+    item.className = 'page-item rise';
+    item.style.animationDelay = (i * 0.04) + 's';
+    item.innerHTML =
+      '<div class="page-thumb"><img src="' + p.dataUrl + '" style="transform:rotate(' + p.rotation + 'deg)" alt="Halaman ' + (i+1) + '"></div>' +
+      '<span class="page-num">Halaman ' + (i+1) + '</span>' +
+      '<div class="page-actions">' +
+        '<button class="card-act" data-act="up" data-id="' + p.id + '" ' + (i===0?'disabled':'') + ' aria-label="Naikkan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button>' +
+        '<button class="card-act" data-act="down" data-id="' + p.id + '" ' + (i===pages.length-1?'disabled':'') + ' aria-label="Turunkan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' +
+        '<button class="card-act" data-act="rotate" data-id="' + p.id + '" aria-label="Putar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>' +
+        '<button class="card-act danger" data-act="remove" data-id="' + p.id + '" aria-label="Hapus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg></button>' +
+      '</div>';
+    els.pageList.appendChild(item);
+  });
+  updateGenerateState();
+}
+
+els.pageList.addEventListener('click', function(e){
+  var btn = e.target.closest('.card-act');
+  if(!btn || btn.disabled) return;
+  var id = btn.getAttribute('data-id');
+  var act = btn.getAttribute('data-act');
+  var idx = pages.findIndex(function(p){ return p.id === id; });
+  if(idx === -1) return;
+
+  if(act === 'remove'){
+    pages.splice(idx, 1);
+  } else if(act === 'rotate'){
+    pages[idx].rotation = (pages[idx].rotation + 90) % 360;
+  } else if(act === 'up' && idx > 0){
+    var tmp = pages[idx-1]; pages[idx-1] = pages[idx]; pages[idx] = tmp;
+  } else if(act === 'down' && idx < pages.length-1){
+    var tmp2 = pages[idx+1]; pages[idx+1] = pages[idx]; pages[idx] = tmp2;
+  }
+  render();
+});
+
+els.clearAll.addEventListener('click', function(){
+  pages = [];
+  render();
+  showToast('Semua halaman dihapus');
+});
+
+/* Camera */
+function stopCamera(){
+  if(stream){
+    stream.getTracks().forEach(function(t){ t.stop(); });
+    stream = null;
+  }
+  els.cameraWrap.style.display = 'none';
+  els.actionGrid.style.display = '';
+}
+
+async function startCamera(){
+  els.cameraError.style.display = 'none';
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    els.video.srcObject = stream;
+    els.video.play().catch(function(){});
+    els.cameraWrap.style.display = '';
+    els.actionGrid.style.display = 'none';
+  }catch(err){
+    els.cameraError.style.display = '';
+    els.cameraError.textContent = 'Tidak bisa mengakses kamera. Pastikan izin kamera diberikan, atau gunakan tombol unggah.';
+  }
+}
+
+els.cameraCard.addEventListener('click', startCamera);
+els.closeCamera.addEventListener('click', stopCamera);
+
+els.shutterBtn.addEventListener('click', function(){
+  var video = els.video;
+  if(!video.videoWidth) return;
+  var canvas = els.canvas;
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  var ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+  pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: dataUrl, rotation: 0 });
+  render();
+  showToast('Foto ditambahkan');
+});
+
+/* Upload */
+els.uploadCard.addEventListener('click', function(){ els.fileInput.click(); });
+els.addMore.addEventListener('click', function(){ els.fileInput.click(); });
+
+els.fileInput.addEventListener('change', function(e){
+  var files = Array.prototype.slice.call(e.target.files || []);
+  if(files.length === 0) return;
+  var remaining = files.length;
+  files.forEach(function(file){
+    if(!file.type.startsWith('image/')){ remaining--; return; }
+    var reader = new FileReader();
+    reader.onload = function(ev){
+      pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: ev.target.result, rotation: 0 });
+      render();
+    };
+    reader.readAsDataURL(file);
+  });
+  showToast(files.length > 1 ? files.length + ' gambar ditambahkan' : 'Gambar ditambahkan');
+  e.target.value = '';
+});
+
+/* PDF generation */
+function getRotatedImage(dataUrl, rotation){
+  return new Promise(function(resolve){
+    var img = new Image();
+    img.onload = function(){
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d');
+      var swap = rotation === 90 || rotation === 270;
+      canvas.width = swap ? img.height : img.width;
+      canvas.height = swap ? img.width : img.height;
+      ctx.translate(canvas.width/2, canvas.height/2);
+      ctx.rotate(rotation * Math.PI/180);
+      ctx.drawImage(img, -img.width/2, -img.height/2);
+      resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.92), width: canvas.width, height: canvas.height });
+    };
+    img.src = dataUrl;
+  });
+}
+
+els.generateBtn.addEventListener('click', async function(){
+  if(pages.length === 0 || !window.jspdf) return;
+  els.generateBtn.disabled = true;
+  els.generateLabel.textContent = 'Membuat PDF...';
+  try{
+    var jsPDF = window.jspdf.jsPDF;
+    var doc = new jsPDF({ unit: 'pt', compress: true });
+    var first = true;
+
+    for(var i = 0; i < pages.length; i++){
+      var res = await getRotatedImage(pages[i].dataUrl, pages[i].rotation);
+      var isLandscape = res.width > res.height;
+      var pageW = isLandscape ? 842 : 595;
+      var pageH = isLandscape ? 595 : 842;
+
+      if(first){
+        doc.deletePage(1);
+        doc.addPage([pageW, pageH], isLandscape ? 'landscape' : 'portrait');
+        first = false;
+      } else {
+        doc.addPage([pageW, pageH], isLandscape ? 'landscape' : 'portrait');
+      }
+
+      var margin = 20;
+      var maxW = pageW - margin*2;
+      var maxH = pageH - margin*2;
+      var ratio = Math.min(maxW/res.width, maxH/res.height);
+      var drawW = res.width * ratio;
+      var drawH = res.height * ratio;
+      var x = (pageW - drawW)/2;
+      var y = (pageH - drawH)/2;
+
+      doc.addImage(res.dataUrl, 'JPEG', x, y, drawW, drawH);
+    }
+
+    doc.save('scan-' + new Date().toISOString().slice(0,10) + '.pdf');
+    showToast('PDF berhasil dibuat');
+  }catch(err){
+    showToast('Gagal membuat PDF. Coba lagi.');
+  }finally{
+    updateGenerateState();
+  }
+});
+
+/* Spotlight cursor-follow (desktop only) */
+if(window.matchMedia('(pointer:fine)').matches){
+  document.addEventListener('pointermove', function(e){
+    var c = e.target.closest('.action-card, .page-item');
+    if(!c) return;
+    var r = c.getBoundingClientRect();
+    c.style.setProperty('--x', (e.clientX - r.left) + 'px');
+    c.style.setProperty('--y', (e.clientY - r.top) + 'px');
+  });
+}
+
+/* Tactile press-feedback */
+(function(){
+  var S = 'cubic-bezier(.34,1.56,.64,1)', F = 'cubic-bezier(.16,1,.3,1)';
+  var SEL = 'button:not([disabled]),.btn-back,.action-card,.card-act,.add-dashed';
+  function release(e){
+    var el = e.target.closest(SEL);
+    if(!el) return;
+    el.style.transition = 'transform 380ms ' + S + ',opacity 200ms ' + F;
+    el.style.transform = '';
+    el.style.opacity = '';
+  }
+  document.addEventListener('pointerdown', function(e){
+    var el = e.target.closest(SEL);
+    if(!el) return;
+    el.style.transition = 'transform 80ms ' + F + ',opacity 80ms linear';
+    el.style.transform = 'scale(0.96)';
+    el.style.opacity = '0.82';
+  }, {passive:true});
+  document.addEventListener('pointerup', release, {passive:true});
+  document.addEventListener('pointercancel', release, {passive:true});
+})();
+
+window.addEventListener('beforeunload', stopCamera);
+
+render();
+})();
+</script>
+</body>
+</html>
