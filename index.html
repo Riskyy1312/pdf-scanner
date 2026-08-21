@@ -384,30 +384,58 @@ canvas.hidden{display:none}
 }
 .modal-input-wrap:focus-within{border-color:var(--accent)}
 .modal-input{
-  flex:1;background:transparent;border:none;outline:none;
+  flex:1;background:transparent;border:none;outline:none;box-shadow:none;
   color:var(--ink);font-family:var(--sans);font-size:14px;padding:11px 0;min-width:0;
+  -webkit-appearance:none;appearance:none;border-radius:0;
+}
+.modal-input:focus{outline:none;box-shadow:none}
+.modal-input::-webkit-search-cancel-button{display:none}
+.modal-input:-webkit-autofill,
+.modal-input:-webkit-autofill:hover,
+.modal-input:-webkit-autofill:focus{
+  -webkit-text-fill-color:var(--ink);
+  -webkit-box-shadow:0 0 0 1000px transparent inset;
+  transition:background-color 9999s ease-in-out 0s;
 }
 .modal-ext{font-family:var(--mono);font-size:13px;color:var(--muted);padding-right:10px;flex-shrink:0}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px}
 
-/* Full-screen camera mode */
-.camera-fullscreen{
-  position:fixed;inset:0;z-index:100;background:#000;
+/* Camera screen: topbar + video preview rasio 3:4 + kontrol di bawah,
+   bukan full-bleed edge-to-edge */
+.camera-screen{
+  position:fixed;inset:0;z-index:100;background:var(--bg);
   display:none;flex-direction:column;
 }
-.camera-fullscreen.active{display:flex}
-.camera-fullscreen video{
-  flex:1;width:100%;height:100%;object-fit:cover;display:block;
-  min-height:0;
+.camera-screen.active{display:flex}
+.camera-screen .topbar{position:relative}
+.camera-body{
+  flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+  padding:16px;
 }
-.camera-fullscreen .camera-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:5}
-.camera-fullscreen .camera-switch{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:5}
-.camera-fullscreen .camera-select-menu{position:absolute;top:calc(50px + env(safe-area-inset-top));left:12px;right:12px;z-index:6}
-.camera-fullscreen .camera-controls{
-  position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));left:0;right:0;
-  display:flex;justify-content:center;z-index:5;
+.camera-video-wrap{
+  position:relative;width:100%;max-width:420px;aspect-ratio:3/4;
+  border-radius:var(--r-md);overflow:hidden;background:#000;
+  box-shadow:0 12px 40px rgba(0,0,0,.4);border:1px solid var(--border-card);
 }
-.camera-fullscreen .alert{position:absolute;top:70px;left:16px;right:16px;z-index:5;margin:0}
+.camera-video-wrap video{width:100%;height:100%;object-fit:cover;display:block}
+.camera-video-wrap .camera-switch{position:absolute;top:12px;left:12px;z-index:5}
+.camera-video-wrap .camera-select-menu{position:absolute;top:50px;left:12px;right:12px;z-index:6}
+.camera-video-wrap .torch-btn{position:absolute;top:12px;right:12px;z-index:5}
+.camera-footer{
+  flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:14px;
+  padding:8px 16px calc(24px + env(safe-area-inset-bottom));
+}
+.camera-screen .alert{margin:0 16px 12px}
+
+.torch-btn{
+  width:32px;height:32px;border-radius:50%;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(12px);color:#fff;border:none;cursor:pointer;
+  display:grid;place-items:center;transition:background .2s var(--ease),color .2s var(--ease);
+}
+.torch-btn:hover{background:rgba(0,0,0,.7)}
+.torch-btn.active{background:var(--accent);color:#0a0e1a}
+.torch-btn svg{width:16px;height:16px}
+.torch-btn:disabled{opacity:.3;cursor:not-allowed}
 
 /* Review screen (hasil jepretan sebelum masuk list) */
 .review-screen{
@@ -438,6 +466,7 @@ canvas.hidden{display:none}
   *{transition-duration:.01ms !important;animation-duration:.01ms !important}
 }
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.modal-input:focus-visible{outline:none}
 </style>
 </head>
 <body>
@@ -563,19 +592,37 @@ canvas.hidden{display:none}
 
 </div>
 
-<!-- Full-screen camera mode: dipisah dari alur utama supaya stream video
-     hanya aktif selama layar ini terbuka, lalu langsung dimatikan. -->
-<div id="cameraFullscreen" class="camera-fullscreen">
-  <video id="video" playsinline muted></video>
-  <button class="camera-close" id="closeCamera" aria-label="Tutup kamera">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
-  </button>
-  <button class="camera-switch" id="switchCamera" aria-label="Ganti kamera">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-    <span id="switchCameraLabel">Ganti kamera</span>
-  </button>
-  <div id="cameraSelectMenu" class="camera-select-menu" style="display:none"></div>
-  <div class="camera-controls">
+<!-- Camera screen: topbar + preview 3:4 + kontrol di footer, dipisah dari
+     alur utama supaya stream video hanya aktif selama layar ini terbuka. -->
+<div id="cameraFullscreen" class="camera-screen">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <button class="brand btn-back-wrap" id="closeCamera" style="background:none;border:none;cursor:pointer">
+        <span class="btn-back" aria-label="Tutup kamera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        </span>
+        <span class="brand-name">Ambil foto</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="cameraError" class="alert" style="display:none"></div>
+
+  <div class="camera-body">
+    <div class="camera-video-wrap">
+      <video id="video" playsinline muted></video>
+      <button class="camera-switch" id="switchCamera" aria-label="Ganti kamera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        <span id="switchCameraLabel">Ganti kamera</span>
+      </button>
+      <button class="torch-btn" id="torchBtn" aria-label="Nyalakan flash" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+      </button>
+      <div id="cameraSelectMenu" class="camera-select-menu" style="display:none"></div>
+    </div>
+  </div>
+
+  <div class="camera-footer">
     <button class="shutter-btn" id="shutterBtn" aria-label="Ambil foto"></button>
   </div>
 </div>
@@ -651,6 +698,7 @@ var els = {
   closeCamera: document.getElementById('closeCamera'),
   switchCamera: document.getElementById('switchCamera'),
   cameraSelectMenu: document.getElementById('cameraSelectMenu'),
+  torchBtn: document.getElementById('torchBtn'),
   shutterBtn: document.getElementById('shutterBtn'),
   fileInput: document.getElementById('fileInput'),
   actionGrid: document.getElementById('actionGrid'),
@@ -814,6 +862,8 @@ function stopCamera(){
     stream = null;
   }
   activeDeviceId = null;
+  torchOn = false;
+  els.torchBtn.classList.remove('active');
   els.video.srcObject = null; // lepas referensi supaya decoder browser benar2 berhenti
   els.cameraFullscreen.classList.remove('active');
 }
@@ -861,14 +911,15 @@ async function startStreamWithDevice(deviceId){
   stream = await navigator.mediaDevices.getUserMedia({
     video: {
       deviceId: { exact: deviceId },
-      width: { ideal: 1280 },
-      height: { ideal: 960 }
+      width: { ideal: 1920 },
+      height: { ideal: 1080 }
     },
     audio: false
   });
   activeDeviceId = deviceId;
   els.video.srcObject = stream;
   els.video.play().catch(function(){});
+  setupTorch();
 }
 
 async function startCamera(){
@@ -887,11 +938,12 @@ async function startCamera(){
       await startStreamWithDevice(deviceId);
     } else {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false
       });
       els.video.srcObject = stream;
       els.video.play().catch(function(){});
+      setupTorch();
     }
   }catch(err){
     els.cameraFullscreen.classList.remove('active');
@@ -899,6 +951,36 @@ async function startCamera(){
     els.cameraError.textContent = 'Tidak bisa mengakses kamera. Pastikan izin kamera diberikan, atau gunakan tombol unggah.';
   }
 }
+
+/* Torch/flashlight - hanya didukung sebagian device Android via Chrome;
+   tombol otomatis disembunyikan kalau capability tidak tersedia. */
+var torchOn = false;
+function setupTorch(){
+  torchOn = false;
+  els.torchBtn.classList.remove('active');
+  if(!stream){ els.torchBtn.style.display = 'none'; return; }
+  var track = stream.getVideoTracks()[0];
+  var caps = track.getCapabilities ? track.getCapabilities() : {};
+  if(caps.torch){
+    els.torchBtn.style.display = '';
+    els.torchBtn.disabled = false;
+  } else {
+    els.torchBtn.style.display = 'none';
+  }
+}
+
+els.torchBtn.addEventListener('click', async function(){
+  if(!stream) return;
+  var track = stream.getVideoTracks()[0];
+  try{
+    torchOn = !torchOn;
+    await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+    els.torchBtn.classList.toggle('active', torchOn);
+  }catch(e){
+    torchOn = !torchOn; // revert kalau gagal
+    showToast('Flash tidak didukung di kamera ini');
+  }
+});
 
 function renderCameraMenu(){
   if(availableCams.length <= 1){
