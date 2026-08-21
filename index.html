@@ -285,6 +285,8 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;padding:16px 0
 }
 .add-dashed:hover{border-color:rgba(125,211,252,.4);color:var(--accent);background:rgba(125,211,252,.05)}
 .add-dashed svg{width:15px;height:15px}
+.add-more-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.add-more-row .add-dashed{margin-top:0}
 
 /* Empty state */
 .empty-state{
@@ -388,6 +390,48 @@ canvas.hidden{display:none}
 .modal-ext{font-family:var(--mono);font-size:13px;color:var(--muted);padding-right:10px;flex-shrink:0}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px}
 
+/* Full-screen camera mode */
+.camera-fullscreen{
+  position:fixed;inset:0;z-index:100;background:#000;
+  display:none;flex-direction:column;
+}
+.camera-fullscreen.active{display:flex}
+.camera-fullscreen video{
+  flex:1;width:100%;height:100%;object-fit:cover;display:block;
+  min-height:0;
+}
+.camera-fullscreen .camera-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:5}
+.camera-fullscreen .camera-switch{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:5}
+.camera-fullscreen .camera-select-menu{position:absolute;top:calc(50px + env(safe-area-inset-top));left:12px;right:12px;z-index:6}
+.camera-fullscreen .camera-controls{
+  position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));left:0;right:0;
+  display:flex;justify-content:center;z-index:5;
+}
+.camera-fullscreen .alert{position:absolute;top:70px;left:16px;right:16px;z-index:5;margin:0}
+
+/* Review screen (hasil jepretan sebelum masuk list) */
+.review-screen{
+  position:fixed;inset:0;z-index:100;background:var(--bg);
+  display:none;flex-direction:column;
+}
+.review-screen.active{display:flex}
+.review-topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:calc(14px + env(safe-area-inset-top)) 16px 14px;
+  flex-shrink:0;
+}
+.review-title{font-size:14px;font-weight:600;color:var(--muted)}
+.review-img-wrap{
+  flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+  padding:8px 16px;overflow:hidden;
+}
+.review-img-wrap img{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.review-actions{
+  display:flex;gap:12px;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  flex-shrink:0;
+}
+.review-actions .btn{flex:1;height:48px;font-size:14px}
+
 @media(prefers-reduced-motion:reduce){
   .rise{animation:none;opacity:1}
   body::before,body::after{animation:none}
@@ -417,104 +461,143 @@ canvas.hidden{display:none}
   <main>
     <div class="container">
 
-      <div class="section-head rise" style="animation-delay:.05s">
-        <div class="section-left">
-          <span class="eyebrow">Dokumen digital</span>
-          <h1 class="h-display">Pindai jadi PDF</h1>
+      <div id="homeScreen">
+        <div class="section-head rise" style="animation-delay:.05s">
+          <div class="section-left">
+            <span class="eyebrow">Dokumen digital</span>
+            <h1 class="h-display">Pindai jadi PDF</h1>
+          </div>
+        </div>
+
+        <div id="cameraError" class="alert" style="display:none"></div>
+
+        <div id="actionGrid" class="action-grid rise" style="animation-delay:.12s">
+          <div class="action-card" id="cameraCard">
+            <div class="action-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <span class="action-label">Kamera</span>
+          </div>
+          <div class="action-card" id="uploadCard">
+            <div class="action-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+            </div>
+            <span class="action-label">Unggah</span>
+          </div>
+          <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
         </div>
       </div>
 
-      <div id="cameraWrap" class="camera-wrap rise" style="display:none;animation-delay:.1s">
-        <video id="video" playsinline muted></video>
-        <button class="camera-close" id="closeCamera" aria-label="Tutup kamera">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
-        </button>
-        <button class="camera-switch" id="switchCamera" aria-label="Ganti kamera">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-          <span id="switchCameraLabel">Ganti kamera</span>
-        </button>
-        <div id="cameraSelectMenu" class="camera-select-menu" style="display:none"></div>
-        <div class="camera-controls">
-          <button class="shutter-btn" id="shutterBtn" aria-label="Ambil foto"></button>
+      <div id="listScreen" style="display:none">
+        <div class="section-head rise" style="animation-delay:.05s">
+          <div class="section-left">
+            <span class="eyebrow">Dokumen digital</span>
+            <h1 class="h-display">Susun halaman</h1>
+          </div>
         </div>
-      </div>
 
-      <div id="cameraError" class="alert" style="display:none"></div>
-
-      <div id="actionGrid" class="action-grid rise" style="animation-delay:.12s">
-        <div class="action-card" id="cameraCard">
-          <div class="action-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          </div>
-          <span class="action-label">Kamera</span>
-        </div>
-        <div class="action-card" id="uploadCard">
-          <div class="action-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
-          </div>
-          <span class="action-label">Unggah</span>
-        </div>
-        <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
-      </div>
-
-      <div id="filterPanel" class="filter-panel" style="display:none">
-        <button class="filter-toggle" id="filterToggle">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          Atur manual
-        </button>
-        <div id="filterBody" class="filter-body" style="display:none">
-          <div class="filter-row">
-            <span class="filter-label">Kecerahan</span>
-            <input type="range" id="rangeBrightness" min="0" max="100" value="10">
-            <span class="filter-value" id="valBrightness">10%</span>
-          </div>
-          <div class="filter-row">
-            <span class="filter-label">Kontras</span>
-            <input type="range" id="rangeContrast" min="0" max="100" value="0">
-            <span class="filter-value" id="valContrast">0%</span>
-          </div>
-          <div class="filter-row">
-            <span class="filter-label">Hapus bayangan</span>
-            <input type="range" id="rangeShadow" min="0" max="100" value="75">
-            <span class="filter-value" id="valShadow">75%</span>
-          </div>
-          <p class="filter-hint">Geser untuk uji tampilan. Foto yang sudah ada di daftar otomatis diperbarui.</p>
-        </div>
-      </div>
-
-      <div id="pagesSection" class="pages-section" style="display:none">
-        <div class="pages-head">
-          <span class="pages-count" id="pagesCount">0 halaman</span>
-          <button class="pages-clear" id="clearAll">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-            Hapus semua
+        <div id="filterPanel" class="filter-panel" style="display:none">
+          <button class="filter-toggle" id="filterToggle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Atur manual
           </button>
+          <div id="filterBody" class="filter-body" style="display:none">
+            <div class="filter-row">
+              <span class="filter-label">Kecerahan</span>
+              <input type="range" id="rangeBrightness" min="0" max="100" value="10">
+              <span class="filter-value" id="valBrightness">10%</span>
+            </div>
+            <div class="filter-row">
+              <span class="filter-label">Kontras</span>
+              <input type="range" id="rangeContrast" min="0" max="100" value="0">
+              <span class="filter-value" id="valContrast">0%</span>
+            </div>
+            <div class="filter-row">
+              <span class="filter-label">Hapus bayangan</span>
+              <input type="range" id="rangeShadow" min="0" max="100" value="75">
+              <span class="filter-value" id="valShadow">75%</span>
+            </div>
+            <p class="filter-hint">Geser untuk uji tampilan. Foto yang sudah ada di daftar otomatis diperbarui.</p>
+          </div>
         </div>
-        <div class="page-list" id="pageList"></div>
-        <button class="add-dashed" id="addMore">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-          Tambah halaman lagi
+
+        <div id="pagesSection" class="pages-section" style="display:none">
+          <div class="pages-head">
+            <span class="pages-count" id="pagesCount">0 halaman</span>
+            <button class="pages-clear" id="clearAll">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              Hapus semua
+            </button>
+          </div>
+          <div class="page-list" id="pageList"></div>
+          <div class="add-more-row">
+            <button class="add-dashed" id="addMoreCamera">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Kamera
+            </button>
+            <button class="add-dashed" id="addMoreUpload">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+              Unggah
+            </button>
+          </div>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+          <div class="nav-icon-lg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          </div>
+          Belum ada halaman.<br>Mulai dengan <b>kamera</b> atau <b>unggah gambar</b>.
+        </div>
+
+        <button class="btn btn-primary btn-lg btn-block generate-btn" id="generateBtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+          <span id="generateLabel">Buat PDF</span>
         </button>
       </div>
-
-      <div id="emptyState" class="empty-state">
-        <div class="nav-icon-lg">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-        </div>
-        Belum ada halaman.<br>Mulai dengan <b>kamera</b> atau <b>unggah gambar</b>.
-      </div>
-
-      <button class="btn btn-primary btn-lg btn-block generate-btn" id="generateBtn" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-        <span id="generateLabel">Buat PDF</span>
-      </button>
 
       <canvas id="canvas" class="hidden"></canvas>
     </div>
 
-    <footer>TamaApp — Scanner PDF</footer>
+    <footer id="pageFooter">TamaApp — Scanner PDF</footer>
   </main>
 
+</div>
+
+<!-- Full-screen camera mode: dipisah dari alur utama supaya stream video
+     hanya aktif selama layar ini terbuka, lalu langsung dimatikan. -->
+<div id="cameraFullscreen" class="camera-fullscreen">
+  <video id="video" playsinline muted></video>
+  <button class="camera-close" id="closeCamera" aria-label="Tutup kamera">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
+  </button>
+  <button class="camera-switch" id="switchCamera" aria-label="Ganti kamera">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    <span id="switchCameraLabel">Ganti kamera</span>
+  </button>
+  <div id="cameraSelectMenu" class="camera-select-menu" style="display:none"></div>
+  <div class="camera-controls">
+    <button class="shutter-btn" id="shutterBtn" aria-label="Ambil foto"></button>
+  </div>
+</div>
+
+<!-- Review screen: tampil sesudah jepret, kamera sudah dimatikan di titik ini -->
+<div id="reviewScreen" class="review-screen">
+  <div class="review-topbar">
+    <span class="review-title">Hasil jepretan</span>
+  </div>
+  <div class="review-img-wrap">
+    <img id="reviewImg" src="" alt="Hasil jepretan">
+  </div>
+  <div class="review-actions">
+    <button class="btn btn-secondary" id="retakeBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      Ambil lagi
+    </button>
+    <button class="btn btn-primary" id="continueBtn">
+      Lanjutkan
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+    </button>
+  </div>
 </div>
 
 <div id="lightbox" class="lightbox">
@@ -553,7 +636,14 @@ var activeDeviceId = null;
 var jspdfReady = !!window.jspdf;
 
 var els = {
-  cameraWrap: document.getElementById('cameraWrap'),
+  homeScreen: document.getElementById('homeScreen'),
+  listScreen: document.getElementById('listScreen'),
+  pageFooter: document.getElementById('pageFooter'),
+  cameraFullscreen: document.getElementById('cameraFullscreen'),
+  reviewScreen: document.getElementById('reviewScreen'),
+  reviewImg: document.getElementById('reviewImg'),
+  retakeBtn: document.getElementById('retakeBtn'),
+  continueBtn: document.getElementById('continueBtn'),
   video: document.getElementById('video'),
   cameraError: document.getElementById('cameraError'),
   cameraCard: document.getElementById('cameraCard'),
@@ -568,7 +658,8 @@ var els = {
   pagesCount: document.getElementById('pagesCount'),
   pageList: document.getElementById('pageList'),
   clearAll: document.getElementById('clearAll'),
-  addMore: document.getElementById('addMore'),
+  addMoreCamera: document.getElementById('addMoreCamera'),
+  addMoreUpload: document.getElementById('addMoreUpload'),
   emptyState: document.getElementById('emptyState'),
   generateBtn: document.getElementById('generateBtn'),
   generateLabel: document.getElementById('generateLabel'),
@@ -592,6 +683,24 @@ var els = {
   filenameCancel: document.getElementById('filenameCancel'),
   filenameConfirm: document.getElementById('filenameConfirm')
 };
+
+/* Idle callback dengan fallback, supaya proses berat (enhance) tidak
+   membekukan interaksi/animasi yang sedang berjalan. */
+var runWhenIdle = window.requestIdleCallback
+  ? function(fn){ window.requestIdleCallback(fn, { timeout: 500 }); }
+  : function(fn){ setTimeout(fn, 0); };
+
+/* ---------- Screen manager ---------- */
+function showHomeScreen(){
+  els.homeScreen.style.display = '';
+  els.listScreen.style.display = 'none';
+  els.pageFooter.style.display = '';
+}
+function showListScreen(){
+  els.homeScreen.style.display = 'none';
+  els.listScreen.style.display = '';
+  els.pageFooter.style.display = '';
+}
 
 if(!window.jspdf){
   var s = document.createElement('script');
@@ -627,12 +736,13 @@ function render(){
   els.pagesCount.textContent = pages.length + ' halaman';
 
   els.pageList.innerHTML = '';
+  var frag = document.createDocumentFragment();
   pages.forEach(function(p, i){
     var item = document.createElement('div');
     item.className = 'page-item rise';
-    item.style.animationDelay = (i * 0.04) + 's';
+    item.style.animationDelay = (Math.min(i, 8) * 0.04) + 's';
     item.innerHTML =
-      '<div class="page-thumb"><img src="' + p.dataUrl + '" style="transform:rotate(' + p.rotation + 'deg)" alt="Halaman ' + (i+1) + '"></div>' +
+      '<div class="page-thumb"><img src="' + (p.thumbUrl || p.dataUrl) + '" loading="lazy" style="transform:rotate(' + p.rotation + 'deg)" alt="Halaman ' + (i+1) + '" data-full="' + p.dataUrl + '"></div>' +
       '<span class="page-num">Halaman ' + (i+1) + '</span>' +
       '<div class="page-actions">' +
         '<button class="card-act" data-act="up" data-id="' + p.id + '" ' + (i===0?'disabled':'') + ' aria-label="Naikkan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button>' +
@@ -640,15 +750,34 @@ function render(){
         '<button class="card-act" data-act="rotate" data-id="' + p.id + '" aria-label="Putar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>' +
         '<button class="card-act danger" data-act="remove" data-id="' + p.id + '" aria-label="Hapus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg></button>' +
       '</div>';
-    els.pageList.appendChild(item);
+    frag.appendChild(item);
   });
+  els.pageList.appendChild(frag);
   updateGenerateState();
+}
+
+/* Thumbnail kecil untuk daftar halaman -> jauh lebih ringan dirender/ discroll
+   dibanding dataUrl JPEG full-res, terutama saat halaman banyak. */
+function makeThumbnail(dataUrl){
+  return new Promise(function(resolve){
+    var img = new Image();
+    img.onload = function(){
+      var targetW = 160;
+      var targetH = Math.round(img.height * (targetW / img.width));
+      var c = document.createElement('canvas');
+      c.width = targetW; c.height = targetH;
+      c.getContext('2d').drawImage(img, 0, 0, targetW, targetH);
+      resolve(c.toDataURL('image/jpeg', 0.6));
+    };
+    img.onerror = function(){ resolve(dataUrl); };
+    img.src = dataUrl;
+  });
 }
 
 els.pageList.addEventListener('click', function(e){
   var thumbImg = e.target.closest('.page-thumb img');
   if(thumbImg){
-    openLightbox(thumbImg.getAttribute('src'), thumbImg.style.transform);
+    openLightbox(thumbImg.getAttribute('data-full') || thumbImg.getAttribute('src'), thumbImg.style.transform);
     return;
   }
   var btn = e.target.closest('.card-act');
@@ -660,6 +789,7 @@ els.pageList.addEventListener('click', function(e){
 
   if(act === 'remove'){
     pages.splice(idx, 1);
+    if(pages.length === 0){ render(); showHomeScreen(); return; }
   } else if(act === 'rotate'){
     pages[idx].rotation = (pages[idx].rotation + 90) % 360;
   } else if(act === 'up' && idx > 0){
@@ -673,6 +803,7 @@ els.pageList.addEventListener('click', function(e){
 els.clearAll.addEventListener('click', function(){
   pages = [];
   render();
+  showHomeScreen();
   showToast('Semua halaman dihapus');
 });
 
@@ -683,8 +814,8 @@ function stopCamera(){
     stream = null;
   }
   activeDeviceId = null;
-  els.cameraWrap.style.display = 'none';
-  els.actionGrid.style.display = '';
+  els.video.srcObject = null; // lepas referensi supaya decoder browser benar2 berhenti
+  els.cameraFullscreen.classList.remove('active');
 }
 
 async function pickMainCameraDeviceId(candidates){
@@ -730,8 +861,8 @@ async function startStreamWithDevice(deviceId){
   stream = await navigator.mediaDevices.getUserMedia({
     video: {
       deviceId: { exact: deviceId },
-      width: { ideal: 1920 },
-      height: { ideal: 1080 }
+      width: { ideal: 1280 },
+      height: { ideal: 960 }
     },
     audio: false
   });
@@ -750,17 +881,20 @@ async function startCamera(){
     var cams = await refreshCameraList();
     var deviceId = cams.length ? await pickMainCameraDeviceId(cams) : null;
 
+    els.cameraFullscreen.classList.add('active');
+
     if(deviceId){
       await startStreamWithDevice(deviceId);
     } else {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false
+      });
       els.video.srcObject = stream;
       els.video.play().catch(function(){});
     }
-
-    els.cameraWrap.style.display = '';
-    els.actionGrid.style.display = 'none';
   }catch(err){
+    els.cameraFullscreen.classList.remove('active');
     els.cameraError.style.display = '';
     els.cameraError.textContent = 'Tidak bisa mengakses kamera. Pastikan izin kamera diberikan, atau gunakan tombol unggah.';
   }
@@ -888,22 +1022,69 @@ function captureVideoFrameCropped(video, canvas){
   return canvas;
 }
 
+/* Foto yang sedang di-review, sebelum dikonfirmasi masuk ke daftar halaman */
+var pendingPage = null; // { rawDataUrl, dataUrl, rotation }
+
 els.shutterBtn.addEventListener('click', function(){
   var video = els.video;
   if(!video.videoWidth) return;
   var canvas = els.canvas;
   captureVideoFrameCropped(video, canvas);
   var rawDataUrl = canvas.toDataURL('image/jpeg', 0.95);
-  enhanceDocument(canvas);
-  var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-  pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: dataUrl, rawDataUrl: rawDataUrl, rotation: 0 });
+
+  // Matikan kamera SEGERA setelah frame diambil - tidak perlu nunggu enhance,
+  // supaya stream tidak menyala lebih lama dari yang dibutuhkan.
+  stopCamera();
+
+  // Tampilkan raw dulu ke layar review (instan), enhance jalan belakangan
+  // via idle callback supaya transisi ke layar review tidak nge-lag.
+  pendingPage = { rawDataUrl: rawDataUrl, dataUrl: rawDataUrl, rotation: 0 };
+  els.reviewImg.src = rawDataUrl;
+  els.reviewScreen.classList.add('active');
+
+  runWhenIdle(function(){
+    enhanceDocument(canvas);
+    var enhanced = canvas.toDataURL('image/jpeg', 0.92);
+    pendingPage.dataUrl = enhanced;
+    // Update tampilan review kalau usernya masih di layar ini
+    if(els.reviewScreen.classList.contains('active')){
+      els.reviewImg.src = enhanced;
+    }
+  });
+});
+
+els.retakeBtn.addEventListener('click', function(){
+  pendingPage = null;
+  els.reviewScreen.classList.remove('active');
+  startCamera();
+});
+
+els.continueBtn.addEventListener('click', function(){
+  if(!pendingPage) return;
+  var finalPage = {
+    id: 'p' + Date.now() + Math.random().toString(36).slice(2),
+    dataUrl: pendingPage.dataUrl,
+    rawDataUrl: pendingPage.rawDataUrl,
+    rotation: 0,
+    thumbUrl: null
+  };
+  pages.push(finalPage);
+  pendingPage = null;
+  els.reviewScreen.classList.remove('active');
+  showListScreen();
   render();
   showToast('Foto ditambahkan');
+  // Generate thumbnail ringan di belakang layar, baru re-render saat siap
+  makeThumbnail(finalPage.dataUrl).then(function(thumb){
+    finalPage.thumbUrl = thumb;
+    render();
+  });
 });
 
 /* Upload */
 els.uploadCard.addEventListener('click', function(){ els.fileInput.click(); });
-els.addMore.addEventListener('click', function(){ els.fileInput.click(); });
+els.addMoreCamera.addEventListener('click', startCamera);
+els.addMoreUpload.addEventListener('click', function(){ els.fileInput.click(); });
 
 function enhanceDataUrl(dataUrl){
   return new Promise(function(resolve){
@@ -928,8 +1109,14 @@ els.fileInput.addEventListener('change', function(e){
     reader.onload = function(ev){
       var rawDataUrl = ev.target.result;
       enhanceDataUrl(rawDataUrl).then(function(enhanced){
-        pages.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: enhanced, rawDataUrl: rawDataUrl, rotation: 0 });
+        var p = { id: 'p' + Date.now() + Math.random().toString(36).slice(2), dataUrl: enhanced, rawDataUrl: rawDataUrl, rotation: 0, thumbUrl: null };
+        pages.push(p);
+        showListScreen();
         render();
+        makeThumbnail(enhanced).then(function(thumb){
+          p.thumbUrl = thumb;
+          render();
+        });
       });
     };
     reader.readAsDataURL(file);
@@ -1105,6 +1292,7 @@ function reprocessAllPages(){
     if(!p.rawDataUrl) return Promise.resolve();
     return enhanceDataUrl(p.rawDataUrl).then(function(enhanced){
       p.dataUrl = enhanced;
+      return makeThumbnail(enhanced).then(function(thumb){ p.thumbUrl = thumb; });
     });
   });
   Promise.all(promises).then(render);
@@ -1131,6 +1319,7 @@ els.filterToggle.addEventListener('click', function(){
   els.filterBody.style.display = isHidden ? '' : 'none';
 });
 
+showHomeScreen();
 render();
 })();
 </script>
